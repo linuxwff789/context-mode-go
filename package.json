@@ -1,0 +1,10 @@
+{
+  "name": "context-mode-go",
+  "version": "0.1.0",
+  "description": "Go port of context-mode as a PiG package: index large tool output in local SQLite FTS5 and return only matching chunks (9 ctx_* tools)",
+  "license": "Elastic-2.0",
+  "keywords": ["pig", "pig-package", "pig-extension", "go", "context", "tokens", "sqlite", "fts5"],
+  "pi": {
+    "extensions": ["extensions/context-mode-go"]
+  }
+}

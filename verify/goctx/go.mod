@@ -18,6 +18,6 @@ require (
 	modernc.org/sqlite v1.38.2 // indirect
 )
 
-replace github.com/linuxwff789/context-mode-go => ../..
+replace github.com/linuxwff789/context-mode-go => ../../extensions/context-mode-go
 
 replace github.com/Pi-in-Go/PiG/extensions/sdk => /data/data/com.termux/files/home/.pig/state/pigsdk/sdk-a9c64082c8132e48

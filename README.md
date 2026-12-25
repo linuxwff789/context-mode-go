@@ -20,30 +20,36 @@ returning only the matching parts.
 ## Layout
 
 ```
-extension.go            PiG SDK wiring (tools + lifecycle hooks)
-internal/core/
-  consts.go             limits, instructions, tool descriptions and schemas
-  chunk.go              markdown-aware chunking (<= 4096 B, headings, fences)
-  store.go              project resolution, SQLite schema, index/events/purge
-  search.go             BM25 + trigram + RRF, typo fix, snippets, selection
-  execute.go            sandboxed runtime launch, env scrub, timeout kill
-  policy.go             tool_call policy + tool_result replacement encoder
-  tools.go              all ctx_* tool handlers + resume/stats/doctor
-  mcp.go                minimal MCP stdio server (for parity checks)
-core_test.go            Go unit tests
+package.json            PiG package manifest (`pi.extensions`)
+extensions/context-mode-go/
+  extension.go          PiG SDK wiring (tools + lifecycle hooks)
+  internal/core/
+    consts.go           limits, instructions, tool descriptions and schemas
+    chunk.go            markdown-aware chunking (<= 4096 B, headings, fences)
+    store.go            project resolution, SQLite schema, index/events/purge
+    search.go           BM25 + trigram + RRF, typo fix, snippets, selection
+    execute.go          sandboxed runtime launch, env scrub, timeout kill
+    policy.go           tool_call policy + tool_result replacement encoder
+    tools.go            all ctx_* tool handlers + resume/stats/doctor
+    mcp.go              minimal MCP stdio server (for parity checks)
+  core_test.go          Go unit tests
+  go.mod / go.sum
 verify/
   parity.mjs            official JS vs Go behavioral parity harness
   goctx/                nested module: standalone MCP binary for parity checks
-go.mod / go.sum
 ```
 
 ## Install in PiG
 
 ```sh
-pig install ~/dev/context-mode-go            # builds with Go and registers
+pig install ~/dev/context-mode-go            # package: builds with Go and registers
 pig install ~/dev/context-mode-go --validate-only --json
 pig list
 ```
+
+The repository is a PiG **package** (`package.json` with `pi.extensions`), so
+it can also be installed from Git or through the in-app plugin market:
+`pig install git:https://github.com/linuxwff789/context-mode-go.git`.
 
 `--validate-only` output for this tree: `valid: true`, `registered: true`,
 9 tools and 7 handlers registered. PiG resolves the SDK requirement
@@ -60,9 +66,10 @@ Remove with `pig remove ~/dev/context-mode-go`.
 ```sh
 cat > ~/tmp/go.work <<'EOF'
 go 1.26
-use /data/data/com.termux/files/home/dev/context-mode-go
+use /data/data/com.termux/files/home/dev/context-mode-go/extensions/context-mode-go
 replace github.com/Pi-in-Go/PiG/extensions/sdk => /data/data/com.termux/files/home/.pig/state/pigsdk/sdk-a9c64082c8132e48
 EOF
+cd ~/dev/context-mode-go/extensions/context-mode-go
 GOWORK=~/tmp/go.work go test ./internal/core -count=1
 ```
 
