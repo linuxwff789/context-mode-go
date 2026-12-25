@@ -16,7 +16,7 @@ import (
 
 // Project identifies the local database for one worktree.
 type Project struct {
-	Root     string // data root (~/.context-mode-go by default)
+	Root     string // data root (~/.pig/state/context-mode-go by default)
 	Worktree string // resolved worktree / project root
 	Hash     string // 16 hex characters derived from Worktree
 	DBPath   string
@@ -24,7 +24,8 @@ type Project struct {
 }
 
 // DataRoot returns the directory holding all context-mode-go databases.
-// CONTEXT_MODE_GO_HOME overrides the default ~/.context-mode-go.
+// Default lives under ~/.pig/state so PiG's backup includes it.
+// CONTEXT_MODE_GO_HOME overrides the default.
 func DataRoot() string {
 	if v := strings.TrimSpace(os.Getenv("CONTEXT_MODE_GO_HOME")); v != "" {
 		if strings.HasPrefix(v, "~/") {
@@ -38,7 +39,17 @@ func DataRoot() string {
 	if err != nil {
 		return ".context-mode-go"
 	}
-	return filepath.Join(home, ".context-mode-go")
+	root := filepath.Join(home, ".pig", "state", "context-mode-go")
+	legacy := filepath.Join(home, ".context-mode-go")
+	// One-time migration from the old location so existing indexes and stats
+	// survive the upgrade.
+	if _, statErr := os.Stat(root); os.IsNotExist(statErr) {
+		if info, oldErr := os.Stat(legacy); oldErr == nil && info.IsDir() {
+			_ = os.MkdirAll(filepath.Dir(root), 0o755)
+			_ = os.Rename(legacy, root)
+		}
+	}
+	return root
 }
 
 // ResolveWorktree returns the real path of the nearest directory with a .git

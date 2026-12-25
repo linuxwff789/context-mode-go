@@ -11,7 +11,7 @@ returning only the matching parts.
 - Hooks: `before_agent_start`, `input`, `tool_call`, `tool_result`,
   `session_compact`, `agent_end`, `session_shutdown`
 - Storage: `~/.context-mode-go/projects/<hash>/context.db`
-  (`CONTEXT_MODE_GO_HOME` overrides the root)
+  (default `~/.pig/state/context-mode-go`, so PiG backups include it; legacy `~/.context-mode-go` is migrated on first open; `CONTEXT_MODE_GO_HOME` overrides the root)
 - No vector database and no embeddings: SQLite FTS5 `porter unicode61` +
   `trigram`, fused with reciprocal rank fusion (`k = 60`), like the original
 - Pure Go SQLite via `modernc.org/sqlite` (FTS5 + trigram + `fts5vocab`

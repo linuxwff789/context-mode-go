@@ -27,7 +27,7 @@ const (
 	SourceLabelMaxChars = 80
 	EchoMaxBytes        = 120
 	TitleWeight         = 1.0
-	Version             = "0.2.0-go"
+	Version             = "0.2.1-go"
 )
 
 // Instructions is the static guidance injected into the system prompt on

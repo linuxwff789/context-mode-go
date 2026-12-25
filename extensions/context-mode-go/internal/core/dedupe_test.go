@@ -120,3 +120,33 @@ func TestOpenStoreMigratesOldSourcesTable(t *testing.T) {
 	// cleanup file handle
 	_ = os.Remove(dbPath)
 }
+
+func TestDataRootDefaultsUnderPigStateAndMigratesLegacy(t *testing.T) {
+	home := t.TempDir()
+	t.Setenv("HOME", home)
+	t.Setenv("CONTEXT_MODE_GO_HOME", "")
+	legacy := filepath.Join(home, ".context-mode-go", "projects", "x")
+	if err := os.MkdirAll(legacy, 0o755); err != nil {
+		t.Fatal(err)
+	}
+	if err := os.WriteFile(filepath.Join(legacy, "marker"), []byte("old"), 0o600); err != nil {
+		t.Fatal(err)
+	}
+	root := DataRoot()
+	want := filepath.Join(home, ".pig", "state", "context-mode-go")
+	if root != want {
+		t.Fatalf("DataRoot = %q, want %q", root, want)
+	}
+	if data, err := os.ReadFile(filepath.Join(root, "projects", "x", "marker")); err != nil || string(data) != "old" {
+		t.Fatalf("legacy data not migrated: %q err=%v", data, err)
+	}
+	if _, err := os.Stat(filepath.Join(home, ".context-mode-go")); !os.IsNotExist(err) {
+		t.Fatalf("legacy directory should be gone after rename: %v", err)
+	}
+	// Override still wins and is not migrated.
+	override := filepath.Join(home, "custom-root")
+	t.Setenv("CONTEXT_MODE_GO_HOME", override)
+	if got := DataRoot(); got != override {
+		t.Fatalf("override DataRoot = %q, want %q", got, override)
+	}
+}
