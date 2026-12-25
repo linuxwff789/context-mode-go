@@ -1,0 +1,9 @@
+# build outputs
+/goctx
+*.test
+*.out
+*.exe
+
+# local scratch
+/tmp/
+.DS_Store
