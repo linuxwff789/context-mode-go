@@ -117,7 +117,8 @@ var schemaStatements = []string{
 	  created_at  TEXT NOT NULL,
 	  accessed_ts INTEGER NOT NULL,
 	  chunk_lo    INTEGER,
-	  chunk_hi    INTEGER
+	  chunk_hi    INTEGER,
+	  sha256      TEXT
 	)`,
 	`CREATE INDEX IF NOT EXISTS idx_sources_accessed ON sources(accessed_ts)`,
 	`CREATE INDEX IF NOT EXISTS idx_sources_session ON sources(session_id, id)`,
@@ -165,7 +166,70 @@ func OpenStore(p *Project) (*Store, error) {
 			return nil, fmt.Errorf("schema: %w", err)
 		}
 	}
+	if err := ensureSourcesSHA(db); err != nil {
+		db.Close()
+		return nil, fmt.Errorf("schema migration: %w", err)
+	}
 	return &Store{DB: db, Path: p.DBPath, Proj: p}, nil
+}
+
+// ensureSourcesSHA adds the content-hash column to databases created before
+// deduplication existed, then builds the lookup index.
+func ensureSourcesSHA(db *sql.DB) error {
+	rows, err := db.Query(`PRAGMA table_info(sources)`)
+	if err != nil {
+		return err
+	}
+	hasSHA := false
+	for rows.Next() {
+		var cid, notNull, pk int
+		var name, ctype string
+		var dflt any
+		if err := rows.Scan(&cid, &name, &ctype, &notNull, &dflt, &pk); err != nil {
+			rows.Close()
+			return err
+		}
+		if name == "sha256" {
+			hasSHA = true
+		}
+	}
+	if err := rows.Err(); err != nil {
+		rows.Close()
+		return err
+	}
+	rows.Close()
+	if !hasSHA {
+		if _, err := db.Exec(`ALTER TABLE sources ADD COLUMN sha256 TEXT`); err != nil {
+			return err
+		}
+	}
+	_, err = db.Exec(`CREATE INDEX IF NOT EXISTS idx_sources_sha ON sources(session_id, sha256, id)`)
+	return err
+}
+
+func textHash(text string) string {
+	sum := sha256.Sum256([]byte(text))
+	return hex.EncodeToString(sum[:])
+}
+
+// FindReusableSource returns an earlier source in this session with identical
+// content, so a repeated tool output only needs a pointer instead of a new
+// index entry and inline preview.
+func (s *Store) FindReusableSource(sessionID, sha string) (*IndexedSource, error) {
+	if sha == "" {
+		return nil, nil
+	}
+	var out IndexedSource
+	err := s.DB.QueryRow(`SELECT id, label, kind, chunk_count, bytes_total FROM sources
+		WHERE session_id = ? AND sha256 = ? ORDER BY id DESC LIMIT 1`, sessionID, sha).
+		Scan(&out.ID, &out.Label, &out.Kind, &out.Chunks, &out.Bytes)
+	if err == sql.ErrNoRows {
+		return nil, nil
+	}
+	if err != nil {
+		return nil, err
+	}
+	return &out, nil
 }
 
 // Close closes the database.
@@ -201,14 +265,15 @@ func (s *Store) IndexText(sessionID, agent, label, kind, text string, forceMD bo
 		total += c.Bytes
 	}
 	now := time.Now().UnixMilli()
+	sha := textHash(text)
 	tx, err := s.DB.Begin()
 	if err != nil {
 		return nil, err
 	}
 	defer tx.Rollback()
-	res, err := tx.Exec(`INSERT INTO sources(session_id, worktree, agent, kind, label, bytes_total, chunk_count, created_ts, created_at, accessed_ts)
-		VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
-		sessionID, s.Proj.Worktree, agent, kind, label, total, len(chunks), now, time.UnixMilli(now).UTC().Format(time.RFC3339Nano), now)
+	res, err := tx.Exec(`INSERT INTO sources(session_id, worktree, agent, kind, label, bytes_total, chunk_count, created_ts, created_at, accessed_ts, sha256)
+		VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
+		sessionID, s.Proj.Worktree, agent, kind, label, total, len(chunks), now, time.UnixMilli(now).UTC().Format(time.RFC3339Nano), now, sha)
 	if err != nil {
 		return nil, err
 	}

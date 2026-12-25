@@ -13,7 +13,7 @@ const (
 	OutputCap           = 16384  // max bytes returned by one tool result
 	StateBudget         = 2048   // ctx_resume state block byte budget
 	ResumeCap           = 2048   // ctx_resume(seq) byte cap
-	ReplaceTriggerBytes = 4096   // tool_result over this size is indexed and cut
+	ReplaceTriggerBytes = 1024   // tool_result over this size is indexed and cut
 	MaxChunkBytes       = 4096   // max bytes per indexed chunk
 	ReplaceChunkBytes   = 48     // chunk size hint when cutting a replace result
 	ReplaceReturnBytes  = 96     // budget reserved for the pointer line
@@ -25,9 +25,9 @@ const (
 	DBTimeoutMS         = 5000
 	IndexWriteChunk     = 1048576
 	SourceLabelMaxChars = 80
-	EchoMaxBytes        = 400
+	EchoMaxBytes        = 120
 	TitleWeight         = 1.0
-	Version             = "0.1.0-go"
+	Version             = "0.2.0-go"
 )
 
 // Instructions is the static guidance injected into the system prompt on

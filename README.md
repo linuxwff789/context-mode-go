@@ -169,3 +169,14 @@ The 20-query reply is smaller in Go because of the simpler snippet scorer (the
 Elastic License 2.0 (ELv2), same as upstream — see `LICENSE`
 (Copyright 2026 Mert Koseoglu). This repository is a Go port of
 [mksglu/context-mode](https://github.com/mksglu/context-mode) v2.2.24.
+
+## 0.2.0 context optimizations
+
+- `tool_result` replacement threshold lowered from 4 KB to **1 KB**; preview/handle
+  lines now echo at most 120 bytes of intent (was 400).
+- SQLite `sources` rows carry a content `sha256` (auto-migrated on open). A
+  repeated tool output in the same session is not re-indexed: the reply points
+  at the existing source handle (`identical to earlier output`) and logs the
+  saved bytes in `ctx_stats`.
+- Tests: `internal/core/dedupe_test.go` covers the new threshold, duplicate
+  reuse, long-intent truncation and old-database migration.

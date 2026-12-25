@@ -558,6 +558,16 @@ func replaceHandleLine(intent, handle string, bytes int) string {
 	return fmt.Sprintf("Cut, %d B. Call ctx_search({queries:[%s], source:%s})%s", bytes, strings.Join(queries, ","), jsonString(handle), suffix)
 }
 
+func duplicateHandleLine(intent, handle string, bytes int) string {
+	var queries []string
+	if intent != "" && len(intent) <= EchoMaxBytes {
+		queries = append(queries, jsonString(intent))
+	}
+	queries = append(queries, `""`)
+	suffix := ` ([""] in order)`
+	return fmt.Sprintf("Cut, %d B (identical to earlier output). Call ctx_search({queries:[%s], source:%s})%s", bytes, strings.Join(queries, ","), jsonString(handle), suffix)
+}
+
 // EncodeToolResult indexes a large tool result and returns the cut reply.
 // It returns (result, true) when the result was replaced.
 func (c *Core) EncodeToolResult(e Env, name string, input map[string]any, text, callID string) (Result, bool) {
@@ -572,6 +582,11 @@ func (c *Core) EncodeToolResult(e Env, name string, input map[string]any, text, 
 		return Result{}, false
 	}
 	defer st.Close()
+	if dup, dupErr := st.FindReusableSource(e.SessionID, textHash(text)); dupErr == nil && dup != nil {
+		out := duplicateHandleLine(intent, sourceHandle(dup.ID), len(text)) + "\n"
+		c.logEvent(st, e, Event{Kind: "replace", Tool: canon, Path: toolPrimaryPath(canon, input), Bytes: len(text), SandboxBytes: len(text), ReturnedBytes: len(out)})
+		return Result{Text: out}, true
+	}
 	idx, err := st.IndexText(e.SessionID, c.agentOf(e), label, KindContent, text, false)
 	if err != nil {
 		return Result{}, false
