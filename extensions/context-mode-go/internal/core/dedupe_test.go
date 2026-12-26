@@ -17,10 +17,10 @@ func TestReplaceThresholdLoweredAndDedupesIdenticalOutput(t *testing.T) {
 	if _, replaced := c.EncodeToolResult(e, "bash", map[string]any{"command": "echo ok"}, small, "call_small"); replaced {
 		t.Fatal("300 B output should stay inline")
 	}
-	mid := strings.Repeat("2026-01-01 auth failure root from 203.0.113.42\n", 30) // ~1.4 KB
+	mid := strings.Repeat("2026-01-01 auth failure root from 203.0.113.42\n", 100) // ~4.2 KB
 	res, replaced := c.EncodeToolResult(e, "bash", map[string]any{"command": "cat auth.log"}, mid, "call_1")
 	if !replaced {
-		t.Fatal("1.4 KB output should be indexed under the 1 KB trigger")
+		t.Fatal("4.2 KB output should be indexed under the 4 KB trigger")
 	}
 	if !strings.Contains(res.Text, "Cut, ") {
 		t.Fatalf("unexpected replace reply: %q", res.Text)
@@ -76,7 +76,7 @@ func TestReplaceThresholdLoweredAndDedupesIdenticalOutput(t *testing.T) {
 
 func TestLongIntentIsTruncatedInHandleLine(t *testing.T) {
 	c, e := testEnv(t)
-	big := strings.Repeat("x", 2000)
+	big := strings.Repeat("x", 5000)
 	longCmd := "cat " + strings.Repeat("a", 300)
 	res, ok := c.EncodeToolResult(e, "bash", map[string]any{"command": longCmd}, big, "call_long")
 	if !ok {
@@ -87,6 +87,21 @@ func TestLongIntentIsTruncatedInHandleLine(t *testing.T) {
 	}
 	if strings.Contains(res.Text, strings.Repeat("a", 150)) {
 		t.Fatalf("long intent was echoed: %q", res.Text)
+	}
+}
+
+func TestOwnToolsAreNotReplaced(t *testing.T) {
+	c, e := testEnv(t)
+	text := strings.Repeat("search result line\n", 500) // > ReplaceTriggerBytes
+	if _, replaced := c.EncodeToolResult(e, "ctx_search", map[string]any{"queries": []any{"x"}}, text, "call_ctx"); replaced {
+		t.Fatal("ctx_search output must not be cut again")
+	}
+	if _, replaced := c.EncodeToolResult(e, "ctx_execute", map[string]any{"language": "shell"}, text, "call_exec"); replaced {
+		t.Fatal("ctx_execute output must not be cut again")
+	}
+	// Outputs under the restored 4 KB trigger stay inline.
+	if _, replaced := c.EncodeToolResult(e, "bash", map[string]any{"command": "ls -la"}, strings.Repeat("x", 3000), "call_mid"); replaced {
+		t.Fatal("3 KB output should stay inline")
 	}
 }
 

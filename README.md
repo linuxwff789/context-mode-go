@@ -170,13 +170,18 @@ Elastic License 2.0 (ELv2), same as upstream — see `LICENSE`
 (Copyright 2026 Mert Koseoglu). This repository is a Go port of
 [mksglu/context-mode](https://github.com/mksglu/context-mode) v2.2.24.
 
-## 0.2.0 context optimizations
+## 0.2.0–0.2.2 context optimizations
 
-- `tool_result` replacement threshold lowered from 4 KB to **1 KB**; preview/handle
-  lines now echo at most 120 bytes of intent (was 400).
-- SQLite `sources` rows carry a content `sha256` (auto-migrated on open). A
+- 0.2.2: restored the `tool_result` replacement threshold to **4 KB** (official
+  context-mode value; the 1 KB trigger cut routine command output and made the
+  model re-run many small Bash calls). Intent echo is 256 bytes (official
+  `ECHO_MAX_BYTES`).
+- 0.2.2: context-mode's own `ctx_*` tool results are never cut again. They are
+  already capped/summarized; re-cutting a `ctx_search` reply looped the recovery
+  hint and forced extra Bash calls.
+- 0.2.0: SQLite `sources` rows carry a content `sha256` (auto-migrated on open). A
   repeated tool output in the same session is not re-indexed: the reply points
   at the existing source handle (`identical to earlier output`) and logs the
   saved bytes in `ctx_stats`.
-- Tests: `internal/core/dedupe_test.go` covers the new threshold, duplicate
-  reuse, long-intent truncation and old-database migration.
+- Tests: `internal/core/dedupe_test.go` covers the threshold, duplicate
+  reuse, own-tool exemption, long-intent truncation and old-database migration.

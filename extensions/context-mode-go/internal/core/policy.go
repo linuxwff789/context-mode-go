@@ -571,10 +571,16 @@ func duplicateHandleLine(intent, handle string, bytes int) string {
 // EncodeToolResult indexes a large tool result and returns the cut reply.
 // It returns (result, true) when the result was replaced.
 func (c *Core) EncodeToolResult(e Env, name string, input map[string]any, text, callID string) (Result, bool) {
+	canon := canonicalTool(name)
+	// context-mode's own tools already cap and summarize their output. Cutting
+	// a ctx_search reply again turns the recovery hint into a loop and forces
+	// the model to re-read everything through extra Bash calls.
+	if strings.HasPrefix(canon, "ctx_") {
+		return Result{}, false
+	}
 	if len(text) <= ReplaceTriggerBytes {
 		return Result{}, false
 	}
-	canon := canonicalTool(name)
 	label := mainLabel(canon, input, callID, e.Turn)
 	intent := toolIntent(canon, input)
 	st, err := c.open(e)
